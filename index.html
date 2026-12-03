@@ -1,0 +1,1458 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>校園安全小隊特刊｜斑馬線與道路硬體風險偵測日報</title>
+  <!-- Google Fonts: 手寫感與報刊感字體搭配系統備用字體 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Noto+Serif+TC:wght@600;900&display=swap" rel="stylesheet" />
+  <!-- ONNX Runtime Web -->
+  <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.min.js"></script>
+  <style>
+    :root {
+      /* 復古報紙底色 + 夕陽橘 + 深藍主色調 */
+      --paper-bg: #f4efe6;
+      --paper-card: #faf6ee;
+      --paper-dark: #e8e0d1;
+      --deep-blue: #1a2a4a;
+      --sunset-orange: #e85d22;
+      --sunset-light: #ff8c52;
+      --ink-black: #1e1c1a;
+      --ink-muted: #524d46;
+      --border-ink: #2b2723;
+      /* 固定風險標籤色 */
+      --risk-low: #2e7d32;
+      --risk-mid: #ef6c00;
+      --risk-high: #c62828;
+      --risk-none: #616161;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      background-color: var(--paper-bg);
+      background-image: 
+        radial-gradient(rgba(43, 39, 35, 0.06) 1px, transparent 0),
+        linear-gradient(to bottom, rgba(255, 255, 255, 0.2), rgba(0, 0, 0, 0.03));
+      background-size: 18px 18px, 100% 100%;
+      color: var(--ink-black);
+      font-family: 'Klee One', 'PingFang TC', 'Microsoft JhengHei', cursive, sans-serif;
+      line-height: 1.7;
+      padding-bottom: 3rem;
+    }
+
+    /* 輕微動態效果 */
+    @keyframes gentleFadeUp {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes pulseBroadcast {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.03); }
+    }
+
+    /* 報頭導覽列 */
+    header.masthead {
+      max-width: 1100px;
+      margin: 1.2rem auto 0;
+      padding: 1rem 1.2rem;
+      background: var(--paper-card);
+      border: 3px double var(--border-ink);
+      box-shadow: 4px 4px 0px var(--deep-blue);
+    }
+
+    .masthead-meta {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 2px solid var(--border-ink);
+      padding-bottom: 0.4rem;
+      margin-bottom: 0.8rem;
+      font-size: 0.9rem;
+      color: var(--deep-blue);
+      font-weight: 600;
+    }
+
+    .broadcast-tag {
+      background: var(--sunset-orange);
+      color: #fff;
+      padding: 0.15rem 0.6rem;
+      border-radius: 3px;
+      font-size: 0.85rem;
+      letter-spacing: 0.05em;
+    }
+
+    .masthead-title-wrap {
+      text-align: center;
+      padding: 0.6rem 0;
+    }
+
+    .masthead-title {
+      font-family: 'Noto Serif TC', 'Klee One', serif;
+      font-size: clamp(1.8rem, 4.5vw, 3.1rem);
+      font-weight: 900;
+      color: var(--deep-blue);
+      letter-spacing: 0.06em;
+      line-height: 1.2;
+    }
+
+    .masthead-subtitle {
+      margin-top: 0.6rem;
+      font-size: 1.1rem;
+      color: var(--ink-muted);
+      max-width: 760px;
+      margin-left: auto;
+      margin-right: auto;
+    }
+
+    .nav-bar {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      align-items: center;
+      gap: 0.8rem;
+      margin-top: 1rem;
+      padding-top: 0.8rem;
+      border-top: 1px solid var(--border-ink);
+    }
+
+    .nav-bar a {
+      text-decoration: none;
+      color: var(--deep-blue);
+      font-weight: 600;
+      padding: 0.25rem 0.6rem;
+      border-bottom: 2px solid transparent;
+      transition: all 0.2s ease;
+    }
+
+    .nav-bar a:hover {
+      border-bottom-color: var(--sunset-orange);
+      color: var(--sunset-orange);
+    }
+
+    .btn-cta {
+      background: var(--sunset-orange);
+      color: #fff !important;
+      border: 2px solid var(--border-ink) !important;
+      padding: 0.45rem 1.2rem !important;
+      border-radius: 4px;
+      box-shadow: 3px 3px 0 var(--deep-blue);
+      font-weight: 600;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      animation: pulseBroadcast 3s infinite ease-in-out;
+    }
+
+    .btn-cta:hover {
+      transform: translate(-1px, -1px);
+      box-shadow: 4px 4px 0 var(--deep-blue);
+    }
+
+    /* 主容器 */
+    main {
+      max-width: 1100px;
+      margin: 1.5rem auto;
+      padding: 0 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 1.8rem;
+    }
+
+    /* 報紙版面區塊 */
+    section.news-section {
+      background: var(--paper-card);
+      border: 2px solid var(--border-ink);
+      padding: 1.4rem;
+      box-shadow: 4px 4px 0 rgba(26, 42, 74, 0.18);
+      animation: gentleFadeUp 0.5s ease both;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      border-bottom: 2px solid var(--deep-blue);
+      padding-bottom: 0.45rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .section-header h2 {
+      font-family: 'Noto Serif TC', 'Klee One', serif;
+      font-size: 1.45rem;
+      color: var(--deep-blue);
+      font-weight: 900;
+    }
+
+    .column-badge {
+      font-size: 0.82rem;
+      background: var(--deep-blue);
+      color: var(--paper-card);
+      padding: 0.15rem 0.55rem;
+      border-radius: 2px;
+    }
+
+    /* 網格排版 */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 1.1rem;
+    }
+
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+
+    .news-card {
+      background: var(--paper-bg);
+      border: 1.5px solid var(--border-ink);
+      padding: 1rem;
+      position: relative;
+      transition: transform 0.2s ease;
+    }
+
+    .news-card:hover {
+      transform: translateY(-2px);
+    }
+
+    .news-card h3 {
+      color: var(--sunset-orange);
+      font-size: 1.12rem;
+      margin-bottom: 0.4rem;
+      border-bottom: 1px dashed var(--border-ink);
+      padding-bottom: 0.25rem;
+    }
+
+    /* 圖例條 */
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 1rem;
+      background: var(--paper-dark);
+      border: 1.5px solid var(--border-ink);
+      padding: 0.75rem 1rem;
+      margin-top: 1rem;
+      border-radius: 4px;
+    }
+
+    .legend-swatch {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.45rem;
+      font-weight: 600;
+    }
+
+    .box-sample {
+      display: inline-block;
+      width: 22px;
+      height: 16px;
+      border: 3px solid #00FF00;
+      background: rgba(0, 255, 0, 0.15);
+    }
+
+    /* 表格樣式 */
+    .table-wrap {
+      overflow-x: auto;
+      margin-top: 0.6rem;
+    }
+
+    table.news-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.96rem;
+      background: #fffdf9;
+    }
+
+    table.news-table th,
+    table.news-table td {
+      border: 1.5px solid var(--border-ink);
+      padding: 0.65rem 0.8rem;
+      text-align: left;
+      vertical-align: top;
+    }
+
+    table.news-table th {
+      background: var(--deep-blue);
+      color: #fff;
+      font-weight: 600;
+    }
+
+    table.news-table tr:nth-child(even) td {
+      background: var(--paper-bg);
+    }
+
+    /* 風險分級小標籤 */
+    .pill-low { background: var(--risk-low); color: #fff; padding: 0.15rem 0.5rem; border-radius: 3px; font-weight: 600; }
+    .pill-mid { background: var(--risk-mid); color: #fff; padding: 0.15rem 0.5rem; border-radius: 3px; font-weight: 600; }
+    .pill-high { background: var(--risk-high); color: #fff; padding: 0.15rem 0.5rem; border-radius: 3px; font-weight: 600; }
+
+    /* 流程步驟 */
+    .pipeline-steps {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.8rem;
+      align-items: center;
+      margin: 0.8rem 0;
+    }
+
+    .step-box {
+      flex: 1 1 180px;
+      background: var(--paper-bg);
+      border: 1.5px solid var(--deep-blue);
+      padding: 0.8rem;
+      border-radius: 4px;
+    }
+
+    .step-num {
+      display: inline-block;
+      background: var(--sunset-orange);
+      color: #fff;
+      width: 24px;
+      height: 24px;
+      line-height: 24px;
+      text-align: center;
+      border-radius: 50%;
+      font-weight: 600;
+      margin-right: 0.4rem;
+    }
+
+    /* 拍攝教學提示區 (擴充模組) */
+    .guide-card-good {
+      border-left: 6px solid var(--risk-low);
+    }
+    .guide-card-bad {
+      border-left: 6px solid var(--risk-high);
+    }
+    .guide-svg {
+      width: 100%;
+      max-width: 220px;
+      height: 110px;
+      display: block;
+      margin: 0.5rem auto;
+      background: #fff;
+      border: 1px solid var(--border-ink);
+    }
+
+    /* 實作測試區 */
+    #test-zone {
+      border: 3px solid var(--deep-blue);
+      background: #fffcf6;
+    }
+
+    .upload-panel {
+      background: var(--paper-dark);
+      border: 2px dashed var(--deep-blue);
+      padding: 1.2rem;
+      text-align: center;
+      border-radius: 6px;
+      margin: 1rem 0;
+    }
+
+    .upload-label {
+      display: inline-block;
+      background: var(--deep-blue);
+      color: #fff;
+      padding: 0.7rem 1.4rem;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: 1.05rem;
+      font-weight: 600;
+      border: 2px solid var(--border-ink);
+      transition: background 0.2s ease;
+    }
+
+    .upload-label:hover {
+      background: var(--sunset-orange);
+    }
+
+    #imageInput {
+      margin-top: 0.6rem;
+      font-family: inherit;
+      font-size: 0.95rem;
+    }
+
+    #imageInput:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    #status {
+      margin-top: 0.8rem;
+      padding: 0.6rem 0.9rem;
+      background: #fff;
+      border-left: 5px solid var(--sunset-orange);
+      font-weight: 600;
+      color: var(--deep-blue);
+    }
+
+    .canvas-container {
+      margin-top: 1.2rem;
+      text-align: center;
+      background: #23211e;
+      padding: 0.8rem;
+      border: 2px solid var(--border-ink);
+      border-radius: 4px;
+    }
+
+    #outputCanvas {
+      max-width: 100%;
+      height: auto;
+      display: inline-block;
+      background: #141312;
+    }
+
+    /* 評估報告樣式 */
+    #report {
+      display: none; /* 預設隱藏 */
+      margin-top: 1.5rem;
+      background: var(--paper-card);
+      border: 3px double var(--border-ink);
+      padding: 1.4rem;
+      box-shadow: 5px 5px 0 var(--sunset-orange);
+      animation: gentleFadeUp 0.35s ease both;
+    }
+
+    .report-title {
+      font-family: 'Noto Serif TC', 'Klee One', serif;
+      font-size: 1.5rem;
+      font-weight: 900;
+      color: var(--deep-blue);
+      text-align: center;
+      border-bottom: 2px solid var(--border-ink);
+      padding-bottom: 0.6rem;
+      margin-bottom: 1.1rem;
+    }
+
+    .report-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 1rem;
+    }
+
+    .report-item {
+      background: #fff;
+      border: 1.5px solid var(--border-ink);
+      padding: 0.9rem 1rem;
+    }
+
+    .report-item-label {
+      font-weight: 600;
+      color: var(--deep-blue);
+      font-size: 1.05rem;
+      margin-bottom: 0.4rem;
+      display: block;
+    }
+
+    /* 風險等級徽章 */
+    .badge {
+      display: inline-block;
+      color: #ffffff;
+      font-weight: 600;
+      padding: 0.25rem 0.85rem;
+      border-radius: 4px;
+      margin-right: 0.6rem;
+      letter-spacing: 0.05em;
+      font-size: 1rem;
+    }
+
+    /* 指標明細表格 */
+    table.detail {
+      width: 100%;
+      border-collapse: collapse;
+      margin-top: 0.4rem;
+    }
+
+    table.detail th,
+    table.detail td {
+      border: 1px solid var(--border-ink);
+      padding: 0.55rem 0.7rem;
+      text-align: left;
+    }
+
+    table.detail th {
+      background: var(--paper-dark);
+      color: var(--ink-black);
+    }
+
+    #reportAdvice ul {
+      padding-left: 1.3rem;
+      margin-top: 0.3rem;
+    }
+
+    #reportAdvice li {
+      margin-bottom: 0.35rem;
+    }
+
+    .report-footnote {
+      margin-top: 1rem;
+      padding-top: 0.7rem;
+      border-top: 1px dashed var(--border-ink);
+      font-size: 0.88rem;
+      color: var(--ink-muted);
+    }
+
+    .note-box {
+      background: #fff3e6;
+      border: 1.5px solid var(--sunset-orange);
+      padding: 0.75rem 1rem;
+      margin-top: 0.8rem;
+      font-size: 0.95rem;
+    }
+
+    footer {
+      max-width: 1100px;
+      margin: 2rem auto 0;
+      padding: 1.2rem;
+      text-align: center;
+      border-top: 3px double var(--border-ink);
+      color: var(--ink-muted);
+      font-size: 0.92rem;
+    }
+
+    @media (max-width: 600px) {
+      header.masthead, section.news-section {
+        padding: 1rem 0.85rem;
+      }
+      .masthead-meta {
+        justify-content: center;
+        gap: 0.5rem;
+        text-align: center;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- 1. 導覽列與首頁大標 -->
+  <header class="masthead">
+    <div class="masthead-meta">
+      <span class="broadcast-tag">叮咚！校園安全廣播站</span>
+      <span>發行單位：校園安全小隊｜通學路況巡檢特刊</span>
+      <span>純瀏覽器端 AI 視覺快報</span>
+    </div>
+    <div class="masthead-title-wrap">
+      <h1 class="masthead-title">校園通學路況偵測日報</h1>
+      <p class="masthead-subtitle">
+        「各位同學與家長注意囉！校園安全小隊啟動 AI 視覺巡檢，上傳一張行車視角街景照，立即幫你找出斑馬線並體檢道路標線與視距風險！」
+      </p>
+    </div>
+    <nav class="nav-bar" aria-label="主導覽列">
+      <a href="#sec-capabilities">辨識能力</a>
+      <a href="#sec-criteria">評估標準</a>
+      <a href="#sec-scenarios">風險場景</a>
+      <a href="#sec-shoot-guide">拍攝秘笈</a>
+      <a href="#sec-arch">系統架構</a>
+      <a href="#test-zone" class="btn-cta">前往現場檢測區</a>
+    </nav>
+  </header>
+
+  <main>
+    <!-- 2. 核心 AI 辨識能力 -->
+    <section id="sec-capabilities" class="news-section">
+      <div class="section-header">
+        <h2>頭版專題：核心 AI 辨識與體檢能力</h2>
+        <span class="column-badge">YOLO26n 視覺巡檢</span>
+      </div>
+      <div class="grid-4">
+        <div class="news-card">
+          <h3>1. 斑馬線精準定位</h3>
+          <p>在瀏覽器中載入輕量化 YOLO 模型，自動框選出街景畫面中的斑馬線區域，並計算模型判斷的信心百分比。</p>
+        </div>
+        <div class="news-card">
+          <h3>2. 標線像素狀態分析</h3>
+          <p>直接截取原始高畫質影像中的斑馬線區域，計算灰階對比度與平均亮度，評估標線是否褪色磨損或受光線影響。</p>
+        </div>
+        <div class="news-card">
+          <h3>3. 駕駛視角空間評估</h3>
+          <p>依據斑馬線在畫面中的邊界貼合度、底部距離與垂直佔比，估算行車視線盲區與空間壓迫感。</p>
+        </div>
+        <div class="news-card">
+          <h3>4. 靜態硬體風險分級</h3>
+          <p>綜合五大指標加總計分（0～7 分），自動產出低、中、高風險燈號與具體改善建議清單。</p>
+        </div>
+      </div>
+
+      <div class="legend-bar">
+        <strong>【畫面標註圖例說明】</strong>
+        <span class="legend-swatch">
+          <span class="box-sample"></span>
+          <span>亮綠色方框（#00FF00）：偵測到的斑馬線範圍</span>
+        </span>
+        <span>｜</span>
+        <span>標籤 <strong>「crosswalk 信心%」</strong>：代表 AI 對此區域為斑馬線的把握程度（系統僅顯示信心度 ≥ 40% 的結果）</span>
+      </div>
+    </section>
+
+    <!-- 3. 評估標準 -->
+    <section id="sec-criteria" class="news-section">
+      <div class="section-header">
+        <h2>二版專欄：斑馬線五項硬體評估標準</h2>
+        <span class="column-badge">總分 0～7 分制</span>
+      </div>
+      <p>系統針對畫面中「信心度最高」的一條斑馬線進行像素與幾何分析。以下門檻均為教學示範用之<strong>暫定值</strong>：</p>
+      
+      <div class="table-wrap">
+        <table class="news-table">
+          <thead>
+            <tr>
+              <th>評估指標</th>
+              <th>計算方式說明</th>
+              <th>0 分（正常）</th>
+              <th>1 分（輕微異常）</th>
+              <th>2 分（明顯異常）</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>1. 標線清晰度</strong><br>(0～2 分)</td>
+              <td>框內灰階第 90 百分位減第 10 百分位（對比度）</td>
+              <td>對比 ≥ 80</td>
+              <td>50 ≤ 對比 &lt; 80</td>
+              <td>對比 &lt; 50</td>
+            </tr>
+            <tr>
+              <td><strong>2. 框內能見度</strong><br>(0～2 分)</td>
+              <td>框內像素平均灰階亮度（0～255）</td>
+              <td>70 ≤ 平均亮度 ≤ 200</td>
+              <td>40 ≤ 平均亮度 &lt; 70<br>或 200 &lt; 平均亮度 ≤ 230</td>
+              <td>平均亮度 &lt; 40<br>或 平均亮度 &gt; 230</td>
+            </tr>
+            <tr>
+              <td><strong>3. 完整度</strong><br>(0～1 分)</td>
+              <td>偵測框左、右、上、下任一側距影像邊緣小於對應邊長的 2%</td>
+              <td>四側皆未貼近畫面邊緣</td>
+              <td>任一側貼近邊緣（&lt; 2%），並標示貼近方向</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td><strong>4. 視線盲區</strong><br>(0～1 分，限駕駛視角)</td>
+              <td>底邊距離比例 = (圖高 − (y + h)) / 圖高</td>
+              <td>底邊距離 ≥ 0.18</td>
+              <td>底邊距離 &lt; 0.18（過於貼近車頭盲區）</td>
+              <td>—</td>
+            </tr>
+            <tr>
+              <td><strong>5. 空間壓迫</strong><br>(0～1 分，限駕駛視角)</td>
+              <td>高度佔比 = h / 圖高</td>
+              <td>高度佔比 ≤ 0.25</td>
+              <td>高度佔比 &gt; 0.25（標線佔據過大垂直視野）</td>
+              <td>—</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="note-box">
+        <strong>綜合風險分級方式（總分 0～7 分）：</strong>
+        <span class="pill-low">≤ 1 分：低風險</span>
+        <span class="pill-mid">2～3 分：中風險</span>
+        <span class="pill-high">≥ 4 分：高風險</span>
+        ｜若未偵測到斑馬線，則判定為<strong>無法評估</strong>。以上各項分數門檻皆為暫定示範值。
+      </div>
+    </section>
+
+    <!-- 4. 交通風險與辨識場景 -->
+    <section id="sec-scenarios" class="news-section">
+      <div class="section-header">
+        <h2>三版專題：交通風險與 AI 辨識場景對照表</h2>
+        <span class="column-badge">路況判讀指南</span>
+      </div>
+      <div class="table-wrap">
+        <table class="news-table">
+          <thead>
+            <tr>
+              <th style="width: 22%;">風險類別</th>
+              <th style="width: 38%;">常見街景與辨識場景</th>
+              <th style="width: 40%;">系統偵測方式與判定結果</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><strong>標線褪色或磨損</strong></td>
+              <td>白漆剝落、路面柏油與標線色差不明顯，遠看幾乎融為一體。</td>
+              <td>計算框內灰階 P90−P10 對比度，數值低於 80 或 50 時記 1～2 分，提示需重繪標線。</td>
+            </tr>
+            <tr>
+              <td><strong>光線過暗或過曝</strong></td>
+              <td>樹蔭濃厚、夜間照明不足，或是正午強烈反光、夕陽逆光造成白茫茫一片。</td>
+              <td>統計框內平均灰階值，偏離 70～200 區間時記 1～2 分，提醒注意環境光線與反光干擾。</td>
+            </tr>
+            <tr>
+              <td><strong>斑馬線被切掉或遮住</strong></td>
+              <td>拍攝角度偏斜、鏡頭太近，導致斑馬線被畫面邊緣裁切。</td>
+              <td>檢查偵測框四邊是否小於圖寬/圖高的 2%，若貼邊記 1 分並列出貼近的方位。</td>
+            </tr>
+            <tr>
+              <td><strong>視線盲區</strong></td>
+              <td>行車視角下斑馬線已進入畫面最下方，緊貼引擎蓋前方視覺死角。</td>
+              <td>計算底邊距離比例，小於 0.18 時記 1 分，警示駕駛反應距離極短。</td>
+            </tr>
+            <tr>
+              <td><strong>空間壓迫</strong></td>
+              <td>斑馬線在垂直視野中佔比過高（超過畫面高度四分之一），呈現逼近感。</td>
+              <td>計算框高佔圖高比例，大於 0.25 時記 1 分，提示已進入近距離警戒區。</td>
+            </tr>
+            <tr>
+              <td><strong>綜合分級</strong></td>
+              <td>單一問題或多重硬體、環境因素同時疊加於同一處路口。</td>
+              <td>加總五項得分（0～7 分），轉換為低風險（綠）、中風險（橘）或高風險（紅）燈號。</td>
+            </tr>
+            <tr>
+              <td><strong>未偵測到斑馬線</strong></td>
+              <td>路面標線已完全磨光、被大型障礙物完全覆蓋，或照片未拍到路口。</td>
+              <td>無任何信心度達標之候選框，顯示「無法評估」（灰），建議確認標線是否缺失或重拍。</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- 擴充模組：拍攝教學提示區 -->
+    <section id="sec-shoot-guide" class="news-section">
+      <div class="section-header">
+        <h2>校園小隊特派員：街景拍攝教學提示區</h2>
+        <span class="column-badge">取景秘笈</span>
+      </div>
+      <p>想讓 AI 判讀更準確，拍照時請遵守「駕駛視角、光線適中、完整入鏡」三大原則：</p>
+      <div class="grid-2" style="margin-top: 0.8rem;">
+        <div class="news-card guide-card-good">
+          <h3>推薦做法：行車記錄器水平前視</h3>
+          <svg class="guide-svg" viewBox="0 0 220 110" aria-label="正確拍攝示意圖">
+            <rect width="220" height="55" fill="#d9e8f5"/>
+            <polygon points="0,55 220,55 220,110 0,110" fill="#555"/>
+            <!-- 斑馬線完整置中 -->
+            <rect x="45" y="72" width="18" height="14" fill="#fff"/>
+            <rect x="75" y="72" width="18" height="14" fill="#fff"/>
+            <rect x="105" y="72" width="18" height="14" fill="#fff"/>
+            <rect x="135" y="72" width="18" height="14" fill="#fff"/>
+            <rect x="165" y="72" width="18" height="14" fill="#fff"/>
+            <rect x="38" y="68" width="152" height="22" fill="none" stroke="#00FF00" stroke-width="2.5"/>
+          </svg>
+          <p><strong>駕駛視角、完整入鏡：</strong>模擬行車記錄器高度，鏡頭朝前水平拍攝，讓整條斑馬線完整落在畫面中下方，保留適當路緣緩衝空間。</p>
+        </div>
+
+        <div class="news-card guide-card-bad">
+          <h3>避免做法 1：高處俯拍或大角度側拍</h3>
+          <svg class="guide-svg" viewBox="0 0 220 110" aria-label="錯誤角度示意圖">
+            <rect width="220" height="110" fill="#666"/>
+            <!-- 斜向切邊斑馬線 -->
+            <g transform="rotate(-28 110 55)">
+              <rect x="-10" y="35" width="22" height="50" fill="#fff"/>
+              <rect x="25" y="35" width="22" height="50" fill="#fff"/>
+              <rect x="60" y="35" width="22" height="50" fill="#fff"/>
+              <rect x="95" y="35" width="22" height="50" fill="#fff"/>
+            </g>
+            <line x1="15" y1="15" x2="205" y2="95" stroke="#c62828" stroke-width="3"/>
+          </svg>
+          <p><strong>避免俯拍、側拍與裁切：</strong>從天橋往下俯拍或站在路旁斜拍，會使底邊距離與高度佔比失真，且標線貼近邊緣會被判定為不完整。</p>
+        </div>
+
+        <div class="news-card guide-card-bad">
+          <h3>避免做法 2：強烈逆光或昏暗夜間</h3>
+          <svg class="guide-svg" viewBox="0 0 220 110" aria-label="錯誤光線示意圖">
+            <rect width="220" height="110" fill="#1e2229"/>
+            <circle cx="175" cy="28" r="18" fill="#ffae42" opacity="0.85"/>
+            <rect x="50" y="75" width="18" height="12" fill="#4a4e57"/>
+            <rect x="85" y="75" width="18" height="12" fill="#4a4e57"/>
+            <rect x="120" y="75" width="18" height="12" fill="#4a4e57"/>
+            <line x1="205" y1="15" x2="15" y2="95" stroke="#c62828" stroke-width="3"/>
+          </svg>
+          <p><strong>避免逆光與夜間：</strong>夕陽直射鏡頭或夜間無路燈環境，會讓框內平均亮度過高（&gt;230）或過低（&lt;40），影響清晰度判斷。</p>
+        </div>
+
+        <div class="news-card guide-card-good">
+          <h3>檢查清單：按下快門前確認</h3>
+          <ul style="padding-left: 1.2rem; margin-top: 0.4rem;">
+            <li>白天光線均勻時拍攝最佳</li>
+            <li>斑馬線左右兩端皆在畫面內</li>
+            <li>距離路口約 1～2 個車身距離取景</li>
+            <li>避免前車車尾完全擋住標線</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- 5. 尚未支援說明 -->
+    <section class="news-section">
+      <div class="section-header">
+        <h2>四版公告：目前模型功能邊界與尚未支援項目</h2>
+        <span class="column-badge">重要聲明</span>
+      </div>
+      <p>本系統專注於單一類別（<code>crosswalk</code> 斑馬線）之靜態硬體空間與像素分析，<strong>目前尚未支援</strong>以下項目：</p>
+      <ul style="padding-left: 1.4rem; margin-top: 0.5rem;">
+        <li><strong>交通號誌與動態物件：</strong>紅綠燈號誌位置與燈號顏色、行人、汽機車偵測。</li>
+        <li><strong>動態交通違規行為：</strong>汽機車未禮讓行人、路口違規停車、機車騎士未戴安全帽等行為類違規。</li>
+      </ul>
+      <p style="margin-top: 0.5rem; color: var(--ink-muted);">
+        ※ 上述功能需在資料集階段新增對應的標註類別與大量訓練資料，重新訓練模型後才能支援。
+      </p>
+    </section>
+
+    <!-- 6. 教學與架構 & 7. 技術特色 -->
+    <section id="sec-arch" class="news-section">
+      <div class="section-header">
+        <h2>技術專欄：開發流程架構與三大特色</h2>
+        <span class="column-badge">純前端邊緣運算</span>
+      </div>
+      
+      <h3 style="color: var(--deep-blue); margin-bottom: 0.4rem;">從標註到網頁推論的標準管線</h3>
+      <div class="pipeline-steps">
+        <div class="step-box">
+          <span class="step-num">1</span><strong>Roboflow 標註</strong>
+          <p style="font-size: 0.9rem; margin-top: 0.3rem;">收集街景照片並框選標註 <code>crosswalk</code> 類別，匯出 YOLO 格式資料集。</p>
+        </div>
+        <div class="step-box">
+          <span class="step-num">2</span><strong>Google Colab 訓練</strong>
+          <p style="font-size: 0.9rem; margin-top: 0.3rem;">於雲端環境訓練 Ultralytics YOLO26n 模型，調整權重至收斂。</p>
+        </div>
+        <div class="step-box">
+          <span class="step-num">3</span><strong>匯出 ONNX 模型</strong>
+          <p style="font-size: 0.9rem; margin-top: 0.3rem;">將訓練完成的模型匯出為 <code>best.onnx</code>（輸入 640×640，無內建 NMS）。</p>
+        </div>
+        <div class="step-box">
+          <span class="step-num">4</span><strong>前端 ONNX Runtime Web</strong>
+          <p style="font-size: 0.9rem; margin-top: 0.3rem;">網頁直接載入模型推論，研究人員可修改程式碼最上方的常數微調評分門檻。</p>
+        </div>
+      </div>
+
+      <div class="grid-3" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1rem; margin-top: 1rem;">
+        <div class="news-card">
+          <h3>純地端推論（隱私零上傳）</h3>
+          <p>所有影像解碼、模型推論與像素運算完全在您的瀏覽器記憶體中執行，照片不會上傳至任何外部伺服器。</p>
+        </div>
+        <div class="news-card">
+          <h3>YOLO 空間標定與自研 NMS</h3>
+          <p>採用等比例 Letterbox 補灰邊前處理，並實作座標還原與單類別非極大值抑制（NMS），確保框選精準不重疊。</p>
+        </div>
+        <div class="news-card">
+          <h3>像素分析與評分決策引擎</h3>
+          <p>從未經畫框污染的原始影像裁切區域，結合 256 階灰階直方圖與幾何比例規則，自動化輸出結構化風險報告。</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- 8. 實作測試區 -->
+    <section id="test-zone" class="news-section">
+      <div class="section-header">
+        <h2>現場實作檢測區：上傳街景開始體檢</h2>
+        <span class="column-badge">即時地端推論</span>
+      </div>
+
+      <div class="legend-bar" style="margin-top: 0;">
+        <span class="legend-swatch">
+          <span class="box-sample"></span>
+          <span>綠框：斑馬線（crosswalk 信心%）</span>
+        </span>
+        <span>｜</span>
+        <span><strong>拍攝提示：</strong>請用行車記錄器視角，鏡頭朝前水平拍攝，並讓斑馬線完整入鏡。</span>
+      </div>
+
+      <div class="upload-panel">
+        <label for="imageInput" class="upload-label">選擇街景照片進行 AI 辨識</label><br />
+        <input type="file" id="imageInput" accept="image/*" disabled />
+        <div id="status" role="status" aria-live="polite">模型載入中，請稍候...（正在讀取 ./best.onnx）</div>
+      </div>
+
+      <div class="canvas-container">
+        <canvas id="outputCanvas"></canvas>
+      </div>
+
+      <!-- 評估報告 -->
+      <div id="report">
+        <h3 class="report-title">靜態道路硬體危險度評估報告</h3>
+        <div class="report-grid">
+          <div class="report-item">
+            <span class="report-item-label">辨識目標</span>
+            <div id="reportTargets"></div>
+          </div>
+
+          <div class="report-item">
+            <span class="report-item-label">風險等級</span>
+            <div id="reportLevel"></div>
+          </div>
+
+          <div class="report-item">
+            <span class="report-item-label">指標明細</span>
+            <div id="reportDetail"></div>
+          </div>
+
+          <div class="report-item">
+            <span class="report-item-label">系統建議</span>
+            <div id="reportAdvice"></div>
+          </div>
+        </div>
+
+        <p class="report-footnote">
+          註：視線盲區與空間壓迫限駕駛視角（行車記錄器、鏡頭朝前水平拍攝）；門檻為教學示範用，僅供初步參考，不能取代現場勘查。
+        </p>
+      </div>
+    </section>
+  </main>
+
+  <!-- 9. 頁尾 -->
+  <footer>
+    <p><strong>校園安全小隊｜靜態道路硬體危險度評估系統</strong></p>
+    <p>本網頁使用 ONNX Runtime Web 於瀏覽器本機端執行推論，所有評估門檻皆為教學示範與專題展示用途。</p>
+  </footer>
+
+  <script>
+    // ==========================================
+    // 【系統評分與推論門檻常數設定區】
+    // ==========================================
+    const MODEL_PATH = './best.onnx';
+    const INPUT_SIZE = 640;
+    const TARGET_CLASS_ID = 0; // 0 = crosswalk（斑馬線）
+
+    // 推論與 NMS 門檻
+    const CONF_THRESHOLD = 0.4;
+    const NMS_IOU_THRESHOLD = 0.45;
+
+    // 像素分析縮小尺寸上限
+    const CROP_MAX_SIDE = 256;
+
+    // 1. 標線清晰度門檻（P90 - P10 灰階對比）
+    const CONTRAST_GOOD_MIN = 80; // >= 80 -> 0 分
+    const CONTRAST_WARN_MIN = 50; // 50~80 -> 1 分，< 50 -> 2 分
+
+    // 2. 框內能見度門檻（平均灰階）
+    const BRIGHT_GOOD_MIN = 70;   // 70~200 -> 0 分
+    const BRIGHT_GOOD_MAX = 200;
+    const BRIGHT_WARN_MIN = 40;   // 40~70 或 200~230 -> 1 分
+    const BRIGHT_WARN_MAX = 230;  // < 40 或 > 230 -> 2 分
+
+    // 3. 完整度門檻（距邊緣比例）
+    const EDGE_MARGIN_RATIO = 0.02; // 小於對應邊長 2% -> 1 分
+
+    // 4. 視線盲區門檻（底邊距離比例）
+    const BOTTOM_DIST_MIN = 0.18; // < 0.18 -> 1 分
+
+    // 5. 空間壓迫門檻（高度佔比）
+    const HEIGHT_RATIO_MAX = 0.25; // > 0.25 -> 1 分
+
+    // 總分風險分級門檻與顏色
+    const SCORE_LOW_MAX = 1;  // <= 1 低風險
+    const SCORE_MID_MAX = 3;  // 2~3 中風險，>= 4 高風險
+    const COLOR_RISK_LOW = '#2e7d32';
+    const COLOR_RISK_MID = '#ef6c00';
+    const COLOR_RISK_HIGH = '#c62828';
+    const COLOR_RISK_NONE = '#616161';
+
+    // ==========================================
+    // DOM 元素參考
+    // ==========================================
+    const imageInput = document.getElementById('imageInput');
+    const statusEl = document.getElementById('status');
+    const outputCanvas = document.getElementById('outputCanvas');
+    const reportEl = document.getElementById('report');
+    const reportTargetsEl = document.getElementById('reportTargets');
+    const reportLevelEl = document.getElementById('reportLevel');
+    const reportDetailEl = document.getElementById('reportDetail');
+    const reportAdviceEl = document.getElementById('reportAdvice');
+
+    let ortSession = null;
+
+    // 1. 頁面載入時初始化 ONNX 模型
+    async function initModel() {
+      try {
+        imageInput.disabled = true;
+        statusEl.textContent = '模型載入中，請稍候...（正在載入 ./best.onnx）';
+        ortSession = await ort.InferenceSession.create(MODEL_PATH, {
+          executionProviders: ['wasm']
+        });
+        imageInput.disabled = false;
+        statusEl.textContent = '模型載入完成！請選擇一張街景照片開始辨識。';
+      } catch (err) {
+        console.error('模型載入失敗:', err);
+        imageInput.disabled = true;
+        statusEl.textContent = `模型載入失敗：無法讀取 ${MODEL_PATH}（${err.message || err}）。請確認檔案與 index.html 位於同一層並透過伺服器開啟。`;
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', initModel);
+
+    // 監聽圖片上傳
+    imageInput.addEventListener('change', async (event) => {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      if (!ortSession) {
+        statusEl.textContent = '模型尚未準備就緒，請稍候再試。';
+        return;
+      }
+
+      // 開始新的辨識時先隱藏舊報告
+      reportEl.style.display = 'none';
+      statusEl.textContent = '正在讀取影像並執行 AI 推論中...';
+
+      const objectUrl = URL.createObjectURL(file);
+      try {
+        const img = await loadImage(objectUrl);
+        await runInferenceAndEvaluate(img);
+      } catch (err) {
+        console.error('推論過程發生錯誤:', err);
+        statusEl.textContent = `辨識失敗：${err.message || err}`;
+      } finally {
+        // 推論完成後釋放 object URL
+        URL.revokeObjectURL(objectUrl);
+      }
+    });
+
+    function loadImage(src) {
+      return new Promise((resolve, reject) => {
+        const img = new Image();
+        img.onload = () => resolve(img);
+        img.onerror = () => reject(new Error('圖片解碼失敗，請確認檔案為有效的圖片格式。'));
+        img.src = src;
+      });
+    }
+
+    // 2. Letterbox 前處理：等比例縮放至 640x640，置中並補 rgb(114,114,114)
+    function preprocessLetterbox(img) {
+      const origW = img.naturalWidth || img.width;
+      const origH = img.naturalHeight || img.height;
+
+      const scale = Math.min(INPUT_SIZE / origW, INPUT_SIZE / origH);
+      const newW = Math.round(origW * scale);
+      const newH = Math.round(origH * scale);
+      const padX = (INPUT_SIZE - newW) / 2;
+      const padY = (INPUT_SIZE - newH) / 2;
+
+      const canvas = document.createElement('canvas');
+      canvas.width = INPUT_SIZE;
+      canvas.height = INPUT_SIZE;
+      const ctx = canvas.getContext('2d');
+
+      // 填充灰色背景 rgb(114,114,114)
+      ctx.fillStyle = 'rgb(114, 114, 114)';
+      ctx.fillRect(0, 0, INPUT_SIZE, INPUT_SIZE);
+
+      // 置中繪製縮放後影像
+      ctx.drawImage(img, 0, 0, origW, origH, padX, padY, newW, newH);
+
+      const imageData = ctx.getImageData(0, 0, INPUT_SIZE, INPUT_SIZE).data;
+      const floatData = new Float32Array(3 * INPUT_SIZE * INPUT_SIZE);
+      const area = INPUT_SIZE * INPUT_SIZE;
+
+      // 轉換為 RGB 0~1 且通道順序為 CHW（先全部 R，再 G，再 B）
+      for (let i = 0; i < area; i++) {
+        const pixelIdx = i * 4;
+        floatData[i] = imageData[pixelIdx] / 255.0;             // R
+        floatData[area + i] = imageData[pixelIdx + 1] / 255.0;  // G
+        floatData[2 * area + i] = imageData[pixelIdx + 2] / 255.0; // B
+      }
+
+      const tensor = new ort.Tensor('float32', floatData, [1, 3, INPUT_SIZE, INPUT_SIZE]);
+      return { tensor, scale, padX, padY, origW, origH };
+    }
+
+    // 計算兩框 IoU
+    function computeIoU(boxA, boxB) {
+      const interX1 = Math.max(boxA.x1, boxB.x1);
+      const interY1 = Math.max(boxA.y1, boxB.y1);
+      const interX2 = Math.min(boxA.x2, boxB.x2);
+      const interY2 = Math.min(boxA.y2, boxB.y2);
+
+      const interW = Math.max(0, interX2 - interX1);
+      const interH = Math.max(0, interY2 - interY1);
+      const interArea = interW * interH;
+
+      const areaA = Math.max(0, boxA.x2 - boxA.x1) * Math.max(0, boxA.y2 - boxA.y1);
+      const areaB = Math.max(0, boxB.x2 - boxB.x1) * Math.max(0, boxB.y2 - boxB.y1);
+      const unionArea = areaA + areaB - interArea;
+
+      return unionArea > 0 ? interArea / unionArea : 0;
+    }
+
+    // 單一類別 NMS
+    function nonMaxSuppression(boxes, iouThreshold) {
+      const sorted = [...boxes].sort((a, b) => b.score - a.score);
+      const selected = [];
+
+      while (sorted.length > 0) {
+        const current = sorted.shift();
+        selected.push(current);
+
+        for (let i = sorted.length - 1; i >= 0; i--) {
+          if (computeIoU(current, sorted[i]) > iouThreshold) {
+            sorted.splice(i, 1);
+          }
+        }
+      }
+      return selected;
+    }
+
+    // 3. 後處理：從 output.dims 讀取維度，過濾信心度、還原座標並執行 NMS
+    function postprocessOutput(outputTensor, meta) {
+      const dims = outputTensor.dims; // 例如 [1, 5, 8400]
+      const data = outputTensor.data;
+      const numChannels = dims[1];
+      const numBoxes = dims[2];
+
+      if (numChannels <= 4 + TARGET_CLASS_ID) {
+        throw new Error(`模型輸出通道數異常（dims: ${dims.join('x')}）`);
+      }
+
+      const candidates = [];
+      for (let i = 0; i < numBoxes; i++) {
+        const score = data[(4 + TARGET_CLASS_ID) * numBoxes + i];
+        if (score < CONF_THRESHOLD) continue;
+
+        const cx = data[0 * numBoxes + i];
+        const cy = data[1 * numBoxes + i];
+        const w = data[2 * numBoxes + i];
+        const h = data[3 * numBoxes + i];
+
+        // 座標還原至原圖尺寸並限制在原圖範圍內
+        let x1 = (cx - w / 2 - meta.padX) / meta.scale;
+        let y1 = (cy - h / 2 - meta.padY) / meta.scale;
+        let x2 = (cx + w / 2 - meta.padX) / meta.scale;
+        let y2 = (cy + h / 2 - meta.padY) / meta.scale;
+
+        x1 = Math.max(0, Math.min(meta.origW, x1));
+        y1 = Math.max(0, Math.min(meta.origH, y1));
+        x2 = Math.max(0, Math.min(meta.origW, x2));
+        y2 = Math.max(0, Math.min(meta.origH, y2));
+
+        if (x2 > x1 && y2 > y1) {
+          candidates.push({
+            x1,
+            y1,
+            x2,
+            y2,
+            w: x2 - x1,
+            h: y2 - y1,
+            score
+          });
+        }
+      }
+
+      return nonMaxSuppression(candidates, NMS_IOU_THRESHOLD);
+    }
+
+    // 4. 在 outputCanvas 繪製原圖與斑馬線綠框
+    function drawDetections(img, detections) {
+      const origW = img.naturalWidth || img.width;
+      const origH = img.naturalHeight || img.height;
+
+      outputCanvas.width = origW;
+      outputCanvas.height = origH;
+      const ctx = outputCanvas.getContext('2d');
+
+      // 先繪製原圖
+      ctx.drawImage(img, 0, 0, origW, origH);
+
+      // 線寬與字體隨原圖大小縮放
+      const baseDim = Math.max(origW, origH);
+      const lineWidth = Math.max(2, Math.round(baseDim * 0.004));
+      const fontSize = Math.max(14, Math.round(baseDim * 0.022));
+
+      ctx.font = `bold ${fontSize}px sans-serif`;
+      ctx.textBaseline = 'top';
+
+      detections.forEach((box) => {
+        const label = `crosswalk ${(box.score * 100).toFixed(1)}%`;
+
+        // 斑馬線綠色 #00FF00
+        ctx.strokeStyle = '#00FF00';
+        ctx.lineWidth = lineWidth;
+        ctx.strokeRect(box.x1, box.y1, box.w, box.h);
+
+        // 標籤有色底
+        const textMetrics = ctx.measureText(label);
+        const pad = Math.round(fontSize * 0.25);
+        const labelW = textMetrics.width + pad * 2;
+        const labelH = fontSize + pad * 2;
+
+        const labelX = Math.max(0, Math.min(origW - labelW, box.x1));
+        const labelY = box.y1 - labelH >= 0 ? box.y1 - labelH : box.y1;
+
+        ctx.fillStyle = '#00FF00';
+        ctx.fillRect(labelX, labelY, labelW, labelH);
+
+        ctx.fillStyle = '#000000';
+        ctx.fillText(label, labelX + pad, labelY + pad);
+      });
+    }
+
+    // 從未畫框的原圖裁切最高信心斑馬線並計算五項指標
+    function evaluateCrosswalk(origImg, box, origW, origH) {
+      // 重要：從「原圖」裁出該框區域，不可從畫了框線的 outputCanvas 取
+      const sx = Math.floor(box.x1);
+      const sy = Math.floor(box.y1);
+      const sw = Math.max(1, Math.round(box.w));
+      const sh = Math.max(1, Math.round(box.h));
+
+      // 裁出後縮小到最長邊 256 像素再計算
+      const cropScale = Math.min(1, CROP_MAX_SIDE / Math.max(sw, sh));
+      const dw = Math.max(1, Math.round(sw * cropScale));
+      const dh = Math.max(1, Math.round(sh * cropScale));
+
+      const cropCanvas = document.createElement('canvas');
+      cropCanvas.width = dw;
+      cropCanvas.height = dh;
+      const cropCtx = cropCanvas.getContext('2d');
+      cropCtx.drawImage(origImg, sx, sy, sw, sh, 0, 0, dw, dh);
+
+      const pixels = cropCtx.getImageData(0, 0, dw, dh).data;
+      const totalPixels = dw * dh;
+      const hist = new Uint32Array(256);
+      let graySum = 0;
+
+      for (let i = 0; i < totalPixels; i++) {
+        const idx = i * 4;
+        const r = pixels[idx];
+        const g = pixels[idx + 1];
+        const b = pixels[idx + 2];
+        const gray = 0.299 * r + 0.587 * g + 0.114 * b;
+        graySum += gray;
+        const bin = Math.max(0, Math.min(255, Math.round(gray)));
+        hist[bin]++;
+      }
+
+      // 用 256 格直方圖計算第 10 與第 90 百分位
+      const p10Target = totalPixels * 0.10;
+      const p90Target = totalPixels * 0.90;
+      let cumulative = 0;
+      let p10 = 0;
+      let p90 = 255;
+      let foundP10 = false;
+
+      for (let bin = 0; bin < 256; bin++) {
+        cumulative += hist[bin];
+        if (!foundP10 && cumulative >= p10Target) {
+          p10 = bin;
+          foundP10 = true;
+        }
+        if (cumulative >= p90Target) {
+          p90 = bin;
+          break;
+        }
+      }
+
+      const contrast = p90 - p10;
+      const meanBrightness = graySum / totalPixels;
+
+      // 1. 標線清晰度（0~2 分）
+      let clarityScore = 0;
+      if (contrast < CONTRAST_WARN_MIN) {
+        clarityScore = 2;
+      } else if (contrast < CONTRAST_GOOD_MIN) {
+        clarityScore = 1;
+      }
+
+      // 2. 框內能見度（0~2 分）
+      let visibilityScore = 0;
+      if (meanBrightness < BRIGHT_WARN_MIN || meanBrightness > BRIGHT_WARN_MAX) {
+        visibilityScore = 2;
+      } else if (meanBrightness < BRIGHT_GOOD_MIN || meanBrightness > BRIGHT_GOOD_MAX) {
+        visibilityScore = 1;
+      }
+
+      // 3. 完整度（0~1 分）：左、右、上、下任一側距影像邊緣小於對應尺寸 2%
+      const touchedEdges = [];
+      if (box.x1 < origW * EDGE_MARGIN_RATIO) touchedEdges.push('左側');
+      if ((origW - box.x2) < origW * EDGE_MARGIN_RATIO) touchedEdges.push('右側');
+      if (box.y1 < origH * EDGE_MARGIN_RATIO) touchedEdges.push('上側');
+      if ((origH - box.y2) < origH * EDGE_MARGIN_RATIO) touchedEdges.push('下側');
+      const completenessScore = touchedEdges.length > 0 ? 1 : 0;
+
+      // 4. 視線盲區（0~1 分）：底邊距離 = (圖高 - (y + h)) / 圖高，小於 0.18 -> 1 分
+      const bottomDistRatio = (origH - (box.y1 + box.h)) / origH;
+      const blindSpotScore = bottomDistRatio < BOTTOM_DIST_MIN ? 1 : 0;
+
+      // 5. 空間壓迫（0~1 分）：高度佔比 = h / 圖高，大於 0.25 -> 1 分
+      const heightRatio = box.h / origH;
+      const pressureScore = heightRatio > HEIGHT_RATIO_MAX ? 1 : 0;
+
+      const totalScore = clarityScore + visibilityScore + completenessScore + blindSpotScore + pressureScore;
+
+      return {
+        contrast,
+        clarityScore,
+        meanBrightness,
+        visibilityScore,
+        touchedEdges,
+        completenessScore,
+        bottomDistRatio,
+        blindSpotScore,
+        heightRatio,
+        pressureScore,
+        totalScore
+      };
+    }
+
+    // 渲染報告介面
+    function renderReport(detections, evalResult) {
+      if (detections.length === 0) {
+        reportTargetsEl.textContent = '偵測到 0 條斑馬線（無有效目標可分析）';
+        reportLevelEl.innerHTML = `<span class="badge" style="background-color: ${COLOR_RISK_NONE};">無法評估</span> <span>總分 — / 7</span>`;
+        reportDetailEl.innerHTML = `
+          <table class="detail">
+            <thead>
+              <tr>
+                <th>評估指標</th>
+                <th>實際數值</th>
+                <th>得分</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>標線清晰度</td><td>無偵測目標</td><td>— / 2</td></tr>
+              <tr><td>框內能見度</td><td>無偵測目標</td><td>— / 2</td></tr>
+              <tr><td>完整度</td><td>無偵測目標</td><td>— / 1</td></tr>
+              <tr><td>視線盲區</td><td>無偵測目標</td><td>— / 1</td></tr>
+              <tr><td>空間壓迫</td><td>無偵測目標</td><td>— / 1</td></tr>
+            </tbody>
+          </table>
+        `;
+        reportAdviceEl.innerHTML = `
+          <ul>
+            <li>未偵測到斑馬線：請確認現場路面標線是否已嚴重磨損、褪色或遭車輛與雜物遮擋。</li>
+            <li>建議在光線充足時，以行車記錄器水平前視角度重新拍攝更清晰、完整涵蓋路口的街景照片再行測試。</li>
+          </ul>
+        `;
+        reportEl.style.display = 'block';
+        return;
+      }
+
+      // 依信心度排序，取最高信心者
+      const sorted = [...detections].sort((a, b) => b.score - a.score);
+      const topBox = sorted[0];
+      const topConfPct = (topBox.score * 100).toFixed(1);
+
+      reportTargetsEl.textContent = `偵測到 ${detections.length} 條斑馬線（註：以最高信心者進行分析），最高信心度 ${topConfPct}%`;
+
+      // 風險等級判斷
+      let levelText = '低風險';
+      let levelColor = COLOR_RISK_LOW;
+      if (evalResult.totalScore > SCORE_MID_MAX) {
+        levelText = '高風險';
+        levelColor = COLOR_RISK_HIGH;
+      } else if (evalResult.totalScore > SCORE_LOW_MAX) {
+        levelText = '中風險';
+        levelColor = COLOR_RISK_MID;
+      }
+
+      reportLevelEl.innerHTML = `<span class="badge" style="background-color: ${levelColor};">${levelText}</span> <strong>總分 ${evalResult.totalScore} / 7</strong>`;
+
+      const edgeDetailText = evalResult.touchedEdges.length > 0
+        ? `貼近${evalResult.touchedEdges.join('、')}`
+        : '四側完整未貼邊';
+
+      reportDetailEl.innerHTML = `
+        <table class="detail">
+          <thead>
+            <tr>
+              <th>評估指標</th>
+              <th>實際數值</th>
+              <th>得分</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>標線清晰度</td>
+              <td>對比 ${Math.round(evalResult.contrast)}</td>
+              <td>${evalResult.clarityScore} / 2</td>
+            </tr>
+            <tr>
+              <td>框內能見度</td>
+              <td>平均灰階 ${evalResult.meanBrightness.toFixed(1)}</td>
+              <td>${evalResult.visibilityScore} / 2</td>
+            </tr>
+            <tr>
+              <td>完整度</td>
+              <td>${edgeDetailText}</td>
+              <td>${evalResult.completenessScore} / 1</td>
+            </tr>
+            <tr>
+              <td>視線盲區</td>
+              <td>底邊距離 ${(evalResult.bottomDistRatio * 100).toFixed(1)}%（${evalResult.bottomDistRatio.toFixed(2)}）</td>
+              <td>${evalResult.blindSpotScore} / 1</td>
+            </tr>
+            <tr>
+              <td>空間壓迫</td>
+              <td>高度佔比 ${(evalResult.heightRatio * 100).toFixed(1)}%（${evalResult.heightRatio.toFixed(2)}）</td>
+              <td>${evalResult.pressureScore} / 1</td>
+            </tr>
+          </tbody>
+        </table>
+      `;
+
+      // 只針對有得分的項目各列一條具體建議
+      const advices = [];
+      if (evalResult.clarityScore > 0) {
+        advices.push(`【標線清晰度異常】框內灰階對比僅 ${Math.round(evalResult.contrast)}（門檻需 ≥ ${CONTRAST_GOOD_MIN}），顯示斑馬線漆面可能褪色或磨損，建議通報道路養護單位重新補繪高反差標線。`);
+      }
+      if (evalResult.visibilityScore > 0) {
+        const brightReason = evalResult.meanBrightness < BRIGHT_GOOD_MIN ? '環境光線過暗或陰影遮蔽' : '路面反光過強或逆光過曝';
+        advices.push(`【框內能見度異常】框內平均灰階為 ${evalResult.meanBrightness.toFixed(1)}（理想範圍 ${BRIGHT_GOOD_MIN}～${BRIGHT_GOOD_MAX}），研判受${brightReason}影響，建議檢視路口夜間照明配置或避免強逆光時段判讀。`);
+      }
+      if (evalResult.completenessScore > 0) {
+        advices.push(`【完整度不足】偵測框貼近影像的「${evalResult.touchedEdges.join('、')}」，表示斑馬線可能被畫面邊緣裁切，建議退後或調整鏡頭角度使整條斑馬線完整入鏡後再複檢。`);
+      }
+      if (evalResult.blindSpotScore > 0) {
+        advices.push(`【視線盲區警示】斑馬線底邊距離比例僅 ${evalResult.bottomDistRatio.toFixed(2)}（門檻需 ≥ ${BOTTOM_DIST_MIN}），標線已極度貼近車頭前方視覺死角，行經此處務必提前減速並留意低矮身形學童。`);
+      }
+      if (evalResult.pressureScore > 0) {
+        advices.push(`【空間壓迫警示】斑馬線高度佔畫面比例達 ${(evalResult.heightRatio * 100).toFixed(1)}%（門檻為 ≤ ${(HEIGHT_RATIO_MAX * 100).toFixed(0)}%），代表標線在駕駛視野中佔比過大、距離極近，請立即煞停禮讓行人。`);
+      }
+
+      if (advices.length === 0) {
+        reportAdviceEl.innerHTML = `
+          <ul>
+            <li><strong>標線與視野狀態良好（0 分）：</strong>目前斑馬線清晰度、能見度與空間比例皆在標準範圍內，但通過路口時仍請減速慢行、左右擺頭留意現場車況與行人動態。</li>
+          </ul>
+        `;
+      } else {
+        reportAdviceEl.innerHTML = `<ul>${advices.map(item => `<li>${item}</li>`).join('')}</ul>`;
+      }
+
+      reportEl.style.display = 'block';
+    }
+
+    // 主流程整合
+    async function runInferenceAndEvaluate(img) {
+      const meta = preprocessLetterbox(img);
+
+      // 執行 ONNX 模型推論
+      const feeds = { images: meta.tensor };
+      const results = await ortSession.run(feeds);
+
+      // 輸出取 results 的第一個 key
+      const firstKey = Object.keys(results)[0];
+      const outputTensor = results[firstKey];
+
+      // 後處理與單類別 NMS
+      const detections = postprocessOutput(outputTensor, meta);
+
+      // 5. 狀態文字顯示斑馬線偵測數量
+      statusEl.textContent = `辨識完成！共偵測到 ${detections.length} 條斑馬線。`;
+
+      // 繪製結果至 outputCanvas
+      drawDetections(img, detections);
+
+      // 評估最高信心斑馬線並產生報告
+      let evalResult = null;
+      if (detections.length > 0) {
+        const topDetection = [...detections].sort((a, b) => b.score - a.score)[0];
+        evalResult = evaluateCrosswalk(img, topDetection, meta.origW, meta.origH);
+      }
+
+      renderReport(detections, evalResult);
+    }
+  </script>
+</body>
+</html>
